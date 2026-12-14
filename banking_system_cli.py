@@ -1,30 +1,39 @@
 import os
 import json
 import random
+import math
 
 BANK_FILE = "bank.json"
 
+
 def load_accounts():
-    if os.path.exists(BANK_FILE):
-        with open(BANK_FILE, "r") as f:
-            try:
-                return json.load(f)
-            except json.JSONDecodeError:
-                return []
-    return []
+    if not os.path.exists(BANK_FILE):
+        return []
+
+    try:
+        with open(BANK_FILE, "r") as file:
+            data = json.load(file)
+            return data if isinstance(data, list) else []
+    except (json.JSONDecodeError, OSError):
+        return []
 
 
 def save_accounts(data):
-    with open(BANK_FILE, "w") as f:
-        json.dump(data, f, indent=4)
+    with open(BANK_FILE, "w") as file:
+        json.dump(data, file, indent=4)
 
 
 def generate_account_number(existing_data):
-    existing_numbers = {acc["account"] for acc in existing_data}
+    existing_numbers = {account["account"] for account in existing_data}
     while True:
         number = str(random.randint(100000, 999999))
         if number not in existing_numbers:
             return number
+
+
+def valid_pin(pin):
+    return pin.isdigit() and len(pin) == 4
+
 
 class BankAccount:
     def __init__(self, name, account, pin, balance=0, transactions=None):
@@ -35,33 +44,33 @@ class BankAccount:
         self.transactions = transactions if transactions is not None else []
 
     def deposit(self, amount):
-        if amount > 0:
-            self.balance += amount
-            self.transactions.append(f"Deposited ${amount:.2f}")
-            print(f"\n✅ Successfully deposited ${amount:.2f}")
-            return True
-        else:
-            print("\n❌ Invalid amount")
+        if not math.isfinite(amount) or amount <= 0:
+            print("\nInvalid deposit amount.")
             return False
+
+        self.balance += amount
+        self.transactions.append(f"Deposited ${amount:.2f}")
+        print(f"\nSuccessfully deposited ${amount:.2f}")
+        return True
 
     def withdraw(self, amount):
-        if amount <= 0:
-            print("\n❌ Invalid withdrawal amount")
+        if not math.isfinite(amount) or amount <= 0:
+            print("\nInvalid withdrawal amount.")
             return False
-        elif amount > self.balance:
-            print("\n❌ Insufficient balance")
+        if amount > self.balance:
+            print("\nInsufficient balance.")
             return False
-        else:
-            self.balance -= amount
-            self.transactions.append(f"Withdrawn ${amount:.2f}")
-            print(f"\n✅ Successfully withdrawn ${amount:.2f}")
-            return True
+
+        self.balance -= amount
+        self.transactions.append(f"Withdrawn ${amount:.2f}")
+        print(f"\nSuccessfully withdrawn ${amount:.2f}")
+        return True
 
     def check_balance(self):
-        print(f"\n💰 Current balance: ${self.balance:.2f}")
+        print(f"\nCurrent balance: ${self.balance:.2f}")
 
     def show_transactions(self):
-        print("\n📜 Transaction History:")
+        print("\nTransaction History:")
         if not self.transactions:
             print("No transactions have been made yet.")
         else:
@@ -69,8 +78,13 @@ class BankAccount:
                 print(transaction)
 
     def change_pin(self, new_pin):
+        if not valid_pin(new_pin):
+            print("PIN must contain exactly 4 digits.")
+            return False
+
         self.pin = new_pin
-        print("\n✅ PIN changed successfully")
+        print("\nPIN changed successfully.")
+        return True
 
     def to_dict(self):
         return {
@@ -78,49 +92,60 @@ class BankAccount:
             "account": self.account,
             "pin": self.pin,
             "balance": self.balance,
-            "transactions": self.transactions,
+            "transactions": self.transactions
         }
 
 
 class BankingApp:
     def __init__(self):
-        print("🏦 Welcome to the Banking System")
+        print("Welcome to the Banking System")
         self.data = load_accounts()
-        self.current_account = None  # BankAccount currently logged in
+        self.current_account = None
 
     def _find_account_index(self, account_number):
-        for i, acc in enumerate(self.data):
-            if acc["account"] == account_number:
-                return i
+        for index, account in enumerate(self.data):
+            if account.get("account") == account_number:
+                return index
         return None
 
     def save_current_account(self):
         if self.current_account is None:
             return
+
         index = self._find_account_index(self.current_account.account)
         record = self.current_account.to_dict()
-        if index is not None:
-            self.data[index] = record
-        else:
+
+        if index is None:
             self.data.append(record)
+        else:
+            self.data[index] = record
+
         save_accounts(self.data)
 
     def create_account(self):
         name = input("Enter your name: ").strip()
-        pin = input("Set a 4-digit PIN: ").strip()
-        account_number = generate_account_number(self.data)
+        if not name:
+            print("Name cannot be empty.")
+            return
 
+        pin = input("Set a 4-digit PIN: ").strip()
+        if not valid_pin(pin):
+            print("PIN must contain exactly 4 digits.")
+            return
+
+        account_number = generate_account_number(self.data)
         new_account = {
             "name": name,
             "account": account_number,
             "pin": pin,
-            "balance": 0,
-            "transactions": [],
+            "balance": 0.0,
+            "transactions": []
         }
+
         self.data.append(new_account)
         save_accounts(self.data)
-        print(f"\n✅ Account created successfully! Your account number is {account_number}")
-        print("Please remember this number, you'll need it to log in.")
+        print(f"\nAccount created successfully. Your account number is {account_number}.")
+        print("Keep this number safe. You will need it to log in.")
 
     def login(self):
         account_number = input("Enter your account number: ").strip()
@@ -128,73 +153,73 @@ class BankingApp:
 
         index = self._find_account_index(account_number)
         if index is None:
-            print("\n❌ Account not found")
+            print("\nAccount not found.")
             return
 
         record = self.data[index]
-        if record["pin"] != pin:
-            print("\n❌ Incorrect PIN")
+        if record.get("pin") != pin:
+            print("\nIncorrect PIN.")
             return
 
         self.current_account = BankAccount(
             record["name"],
             record["account"],
             record["pin"],
-            record["balance"],
-            record["transactions"],
+            record.get("balance", 0.0),
+            record.get("transactions", [])
         )
-        print(f"\n✅ Welcome back, {self.current_account.name}!")
+        print(f"\nWelcome back, {self.current_account.name}!")
+
+    def _require_login(self):
+        if self.current_account is None:
+            print("\nPlease log in first.")
+            return False
+        return True
 
     def transfer_money(self):
         if not self._require_login():
             return
-        target_number = input("Enter recipient's account number: ").strip()
 
+        target_number = input("Enter recipient's account number: ").strip()
         if target_number == self.current_account.account:
-            print("\n❌ You can't transfer money to your own account")
+            print("\nYou cannot transfer money to your own account.")
             return
 
         target_index = self._find_account_index(target_number)
         if target_index is None:
-            print("\n❌ Recipient account not found")
+            print("\nRecipient account not found.")
             return
 
         try:
             amount = float(input("Enter amount to transfer: "))
         except ValueError:
-            print("\n❌ Please enter a valid numeric amount")
+            print("\nPlease enter a valid amount.")
             return
 
-        if amount <= 0:
-            print("\n❌ Invalid amount")
+        if not math.isfinite(amount) or amount <= 0:
+            print("\nTransfer amount must be greater than zero.")
             return
         if amount > self.current_account.balance:
-            print("\n❌ Insufficient balance")
+            print("\nInsufficient balance.")
             return
 
-        # Deduct from sender
         self.current_account.balance -= amount
         self.current_account.transactions.append(
             f"Transferred ${amount:.2f} to account {target_number}"
         )
 
-        self.data[target_index]["balance"] += amount
-        self.data[target_index]["transactions"].append(
+        recipient = self.data[target_index]
+        recipient["balance"] += amount
+        recipient["transactions"].append(
             f"Received ${amount:.2f} from account {self.current_account.account}"
         )
 
         self.save_current_account()
         save_accounts(self.data)
-        print(f"\n✅ Successfully transferred ${amount:.2f} to account {target_number}")
-
-    def _require_login(self):
-        if self.current_account is None:
-            print("\n❌ Please log in first (option 2)")
-            return False
-        return True
+        print(f"\nSuccessfully transferred ${amount:.2f} to account {target_number}.")
 
     def show_menu(self):
-        print("\n" + "=" * 30)
+        print("\n" + "=" * 32)
         print("1. Create Account")
         print("2. Login")
         print("3. Deposit")
@@ -204,63 +229,54 @@ class BankingApp:
         print("7. Transfer Money")
         print("8. Change PIN")
         print("9. Exit")
-        print("=" * 30)
+        print("=" * 32)
 
     def run(self):
         while True:
-            try:
-                self.show_menu()
-                choice = input("Enter your option (1-9): ").strip()
+            self.show_menu()
+            choice = input("Enter your option (1-9): ").strip()
 
-                if choice == "1":
-                    self.create_account()
-
-                elif choice == "2":
-                    self.login()
-
-                elif choice == "3":
-                    if not self._require_login():
-                        continue
+            if choice == "1":
+                self.create_account()
+            elif choice == "2":
+                self.login()
+            elif choice == "3":
+                if not self._require_login():
+                    continue
+                try:
                     amount = float(input("Enter deposit amount: "))
                     if self.current_account.deposit(amount):
                         self.save_current_account()
-
-                elif choice == "4":
-                    if not self._require_login():
-                        continue
+                except ValueError:
+                    print("Please enter a valid amount.")
+            elif choice == "4":
+                if not self._require_login():
+                    continue
+                try:
                     amount = float(input("Enter withdrawal amount: "))
                     if self.current_account.withdraw(amount):
                         self.save_current_account()
-
-                elif choice == "5":
-                    if not self._require_login():
-                        continue
+                except ValueError:
+                    print("Please enter a valid amount.")
+            elif choice == "5":
+                if self._require_login():
                     self.current_account.check_balance()
-
-                elif choice == "6":
-                    if not self._require_login():
-                        continue
+            elif choice == "6":
+                if self._require_login():
                     self.current_account.show_transactions()
-
-                elif choice == "7":
-                    self.transfer_money()
-
-                elif choice == "8":
-                    if not self._require_login():
-                        continue
-                    new_pin = input("Enter new PIN: ").strip()
-                    self.current_account.change_pin(new_pin)
+            elif choice == "7":
+                self.transfer_money()
+            elif choice == "8":
+                if not self._require_login():
+                    continue
+                new_pin = input("Enter your new 4-digit PIN: ").strip()
+                if self.current_account.change_pin(new_pin):
                     self.save_current_account()
-
-                elif choice == "9":
-                    print("👏 Thank you for using the Banking System")
-                    break
-
-                else:
-                    print("\n❌ Invalid choice. Please try again.")
-
-            except ValueError:
-                print("❌ Please enter a valid numeric value.")
+            elif choice == "9":
+                print("Thank you for using the Banking System.")
+                break
+            else:
+                print("Invalid choice. Please choose a number from 1 to 9.")
 
 
 if __name__ == "__main__":

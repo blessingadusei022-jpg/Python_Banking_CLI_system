@@ -1,54 +1,68 @@
 # Python Banking CLI System
 
-A Python command-line banking simulation that demonstrates basic account management and transaction handling. Users can create accounts, log in, deposit and withdraw money, check balances, view transaction history, change their PIN, and transfer money between accounts.
+A Python command-line banking simulation for practising object-oriented programming, validation, JSON persistence, and basic transaction logic.
 
-> **Educational project only:** This application is for learning Python. It stores PINs as plain text in a local JSON file and does not use production banking security. Do not use real personal information, real PINs, or real money with this program.
+> **Educational project only:** This is not real banking software. It does not provide production authentication, encryption at rest, database transactions, audit controls, or regulatory safeguards. Never use real personal information, real PINs, or real money with it.
 
 ## Features
 
-- Create a bank account with a generated account number.
-- Log in using an account number and a 4-digit PIN.
-- Deposit money.
-- Withdraw money while checking the available balance.
-- View the current account balance.
-- View transaction history.
-- Transfer money to another account in the local application.
-- Change the account PIN.
-- Save account details and transactions in a JSON file.
-- Validate names, PINs, and transaction amounts.
+- Create accounts with unique six-digit account numbers.
+- Log in using an account number and a four-digit PIN.
+- Deposit and withdraw money with amount validation.
+- Check balances and view transaction history.
+- Transfer money between accounts in the local application.
+- Change account PINs.
+- Store account records in a local JSON file.
+- Hash new PINs using salted PBKDF2-HMAC-SHA256.
+- Upgrade old plain-text PIN records after a successful login.
+- Use Python's Decimal type for exact two-decimal-place money calculations.
+- Save JSON using a temporary file and atomic replacement.
+- Include automated tests using Python's built-in unittest module.
 
-## Technologies
+## Requirements
 
-- Python 3
-- Object-oriented programming (OOP)
-- Built-in modules: `json`, `os`, `random`, and `math`
+- Python 3.10 or newer.
+- No third-party packages are required.
 
-No external packages are required.
+## Run the application
 
-## How to Run
-
-1. Install Python 3.
-2. Clone this repository:
+1. Clone this repository:
 
    ```bash
    git clone https://github.com/blessingadusei022-jpg/Python_Banking_CLI_system.git
    ```
 
-3. Open the project folder:
+2. Open the project folder:
 
    ```bash
    cd Python_Banking_CLI_system
    ```
 
-4. Run the application:
+3. Start the program:
 
    ```bash
    python banking_system_cli.py
    ```
 
-## Main Menu
+## Run the tests
 
-When the application starts, it displays these options:
+Run this command from the project root:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The tests cover PIN hashing and legacy migration, PIN validation, exact money calculations, withdrawal limits, JSON persistence, and corrupt JSON handling.
+
+## Data storage
+
+The application creates `bank.json` in the current working directory. New PINs are stored as salted PBKDF2 hashes instead of plain text. Existing records containing the old `pin` field are upgraded after a successful login.
+
+Balances are stored as decimal strings to preserve cents. If the JSON file is malformed, the application stops with an error rather than silently treating it as empty and potentially overwriting recoverable data.
+
+For testing or a separate local data file, set the `BANK_FILE` environment variable before starting the program.
+
+## Main menu
 
 1. Create Account
 2. Login
@@ -60,32 +74,17 @@ When the application starts, it displays these options:
 8. Change PIN
 9. Exit
 
-Create an account first, then log in with the generated account number and the PIN you selected to use the account features.
-
-## Data Storage
-
-Account information is saved locally in `bank.json`. The file stores account names, account numbers, PINs, balances, and transaction history.
-
-Keep in mind that this is a local learning application. The JSON file is not encrypted, and the program does not provide the security, reliability, or audit controls required by a real financial system.
-
-## Concepts Practised
+## Concepts practised
 
 - Classes, objects, and methods
-- Functions and conditionals
-- Loops and menu-driven programs
-- Lists and dictionaries
-- Input validation and exception handling
-- JSON file handling
-- Updating and searching records
-- Basic transaction logic
+- Functions and input validation
+- Salted PIN hashing with PBKDF2
+- Decimal arithmetic for money
+- JSON file handling and atomic replacement
+- Lists, dictionaries, and record updates
+- Unit testing with unittest
+- Error handling and legacy-data migration
 
-## Future Improvements
+## Security limitations
 
-- Hash PINs instead of storing them as plain text.
-- Add automated tests for deposits, withdrawals, and transfers.
-- Improve data validation when loading account records.
-- Separate account, storage, and menu logic into different files.
-
----
-
-This project is intended for Python practice and demonstration of basic object-oriented programming.
+Hashing PINs improves credential storage, but it does not make this a production banking system. Four-digit PINs have low entropy, the local JSON file is not encrypted, and the application does not implement account lockout, secure multi-user infrastructure, server-side authorization, or database transaction guarantees. This repository is strictly a learning project.

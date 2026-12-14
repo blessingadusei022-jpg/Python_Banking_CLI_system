@@ -1,0 +1,19 @@
+name: Python tests  # Name the automated workflow.
+
+on:  # Choose events that should run the tests.
+  pull_request:  # Run checks whenever a pull request is opened or updated.
+  push:  # Run checks whenever code is pushed.
+    branches: [main]  # Limit push checks to the main branch.
+
+jobs:  # Define the jobs GitHub Actions should execute.
+  test:  # Name the test job.
+    runs-on: ubuntu-latest  # Run the job on a current Ubuntu runner.
+    steps:  # List the commands and setup actions for this job.
+      - name: Check out repository  # Give this step a readable name.
+        uses: actions/checkout@v4  # Download the repository source code.
+      - name: Set up Python  # Give the Python setup step a readable name.
+        uses: actions/setup-python@v5  # Install the requested Python version.
+        with:  # Configure the Python setup action.
+          python-version: "3.12"  # Use Python 3.12 for the test run.
+      - name: Run unit tests  # Give the test step a readable name.
+        run: python -m unittest discover -s tests -v  # Discover and run all unit tests.
